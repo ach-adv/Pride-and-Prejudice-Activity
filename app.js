@@ -22,6 +22,29 @@ const CURRENCIES = {
 let activeCurrency = 'USD';
 function cfg() { return CURRENCIES[activeCurrency]; }
 
+/* ----------------------------- Analytics ---------------------------------- */
+
+// Fire an anonymous, aggregate GoatCounter event. Never throws — analytics must
+// not break the app, and it silently no-ops if the script is blocked/absent.
+function trackEvent(path, title) {
+  try {
+    if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+      window.goatcounter.count({ path, title, event: true });
+    }
+  } catch (e) {
+    /* analytics must never break the app */
+  }
+}
+
+// Fire a one-time "user adjusted the sliders" event so a real interaction is
+// distinguishable from a bounce. Guarded so it only counts once per page load.
+let interacted = false;
+function trackFirstInteraction() {
+  if (interacted) return;
+  interacted = true;
+  trackEvent('interact', 'First slider/input interaction');
+}
+
 const HOUSEHOLD   = 7;        // total household members
 const DEPENDENTS  = 6;        // dependents after death
 
@@ -43,6 +66,8 @@ const els = {
 
   incomeDisplay:  document.getElementById('incomeDisplay'),
   incomeFormula:  document.getElementById('incomeFormula'),
+
+  chart:          document.getElementById('chart'),
 };
 
 function futureValueAnnual(pmtAnnual, annualRate, years) {
@@ -142,6 +167,11 @@ function render() {
   els.yearsVal.textContent   = years + (years === 1 ? " year" : " years");
   els.peopleVal.textContent  = DEPENDENTS;
 
+  // Announce human-readable slider values to assistive tech (WCAG 1.3.1 / 4.1.2).
+  els.contrib.setAttribute('aria-valuetext',
+    `${fmt.format(pmt)} per year (${((pmt / income) * 100).toFixed(1)}% of income)`);
+  els.years.setAttribute('aria-valuetext', els.yearsVal.textContent);
+
   const fv               = futureValueAnnual(pmt, saveRate, years);
   const incomeAnnualTotal = fv * incomeRate;       // perpetuity-style
   const incomePer        = incomeAnnualTotal / DEPENDENTS;
@@ -161,6 +191,14 @@ function render() {
   chart.data.labels              = series.map(p => `Year ${p.year}`);
   chart.data.datasets[0].data    = series.map(p => p.bal);
   chart.update();
+
+  // Text alternative for the canvas chart (WCAG 1.1.1 / 1.3.1).
+  const startBal = series.length ? series[0].bal : 0;
+  const endBal   = series.length ? series[series.length - 1].bal : 0;
+  els.chart.setAttribute('aria-label',
+    `Line chart: accumulated fund balance over ${years} ` +
+    `${years === 1 ? 'year' : 'years'} at ${(saveRate * 100).toFixed(0)}% growth, ` +
+    `rising from ${fmt.format(startBal)} after year 1 to ${fmt.format(endBal)} in the final year.`);
 
   // Summary text
   els.summary.textContent =
@@ -189,15 +227,25 @@ function switchCurrency(newCurrency) {
 function wire() {
   [els.contrib, els.years, els.incomeRate].forEach(el => {
     el.addEventListener('input', render);
+    el.addEventListener('input', trackFirstInteraction);
   });
 
   document.querySelectorAll('input[name="currency"]').forEach(radio => {
-    radio.addEventListener('change', e => switchCurrency(e.target.value));
+    radio.addEventListener('change', e => {
+      switchCurrency(e.target.value);
+      trackEvent('currency-' + e.target.value, 'Switched display currency');
+    });
   });
 
   els.copy.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(els.summary.textContent);
-    els.copy.textContent = 'Copied!';
+    try {
+      await navigator.clipboard.writeText(els.summary.textContent);
+      els.copy.textContent = 'Copied!';
+      trackEvent('copy-summary', 'Copied results summary');
+    } catch (e) {
+      // Clipboard API can be blocked (permissions, insecure context) — tell the user.
+      els.copy.textContent = 'Copy failed — select the text manually';
+    }
     setTimeout(() => { els.copy.textContent = 'Copy summary'; }, 1500);
   });
 }

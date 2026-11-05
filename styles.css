@@ -6,6 +6,44 @@ body {
   color: #2c2416;
 }
 
+/* Visually hide content while keeping it available to screen readers. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* High-contrast focus ring for keyboard users (WCAG 2.4.7). */
+:focus-visible {
+  outline: 3px solid #2d5a3d;
+  outline-offset: 2px;
+}
+
+/* Skip link: off-screen until focused, then anchored top-left (WCAG 2.4.1). */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 1000;
+  background: #2d5a3d;
+  color: #f5efe0;
+  padding: 9px 16px;
+  border-radius: 0 0 6px 6px;
+  font-family: 'Raleway', Arial, sans-serif;
+  font-size: 0.95rem;
+  text-decoration: none;
+  transition: top 0.15s ease-in;
+}
+.skip-link:focus {
+  top: 0;
+}
+
 .wrap { max-width: 900px; margin: 0 auto; padding: 28px 20px; }
 
 /* --- Page header --- */
@@ -111,12 +149,24 @@ input[type="range"] {
 select {
   font-family: 'Lato', Arial, sans-serif;
   font-size: 0.95rem;
-  border: 1px solid #c8b99a;
+  border: 1px solid #7a6a45;   /* >=3:1 non-text contrast for control boundary (WCAG 1.4.11) */
   border-radius: 4px;
   padding: 3px 8px;
   background: #fdfaf4;
   color: #2c2416;
 }
+
+/* Currency chooser: a <fieldset>/<legend> group, styled to look inline (WCAG 1.3.1). */
+.currency-toggle {
+  border: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.currency-toggle legend {
+  padding: 0;
+  font-weight: 700;
+}
+.currency-toggle label { display: inline-block; margin: 4px 16px 0 0; }
 
 pre {
   white-space: pre-wrap;
